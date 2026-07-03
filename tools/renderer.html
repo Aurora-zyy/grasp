@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<style>html,body{margin:0;background:transparent;overflow:hidden}</style>
+<script type="importmap">
+{"imports":{
+  "three":"https://unpkg.com/three@0.160.0/build/three.module.js",
+  "three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"
+}}
+</script>
+</head>
+<body>
+<script type="module">
+import * as THREE from 'three';
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+
+const q = new URLSearchParams(location.search);
+const YAW = parseFloat(q.get('yaw') ?? '25');        // degrees, turntable
+const POSE = q.get('pose') ?? 'rest';                // rest | spread
+const W = 1000, H = 1300;
+
+const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
+renderer.setSize(W, H);
+renderer.setPixelRatio(1);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.4;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+const cam = new THREE.PerspectiveCamera(30, W/H, 10, 2000);
+cam.position.set(0, 80, 500);
+cam.lookAt(0, -8, 0);
+
+const key = new THREE.DirectionalLight(0xfff0dc, 3.2); key.position.set(180,260,220); scene.add(key);
+const rim = new THREE.DirectionalLight(0xaec6e8, 2.0); rim.position.set(-260,120,-180); scene.add(rim);
+scene.add(new THREE.AmbientLight(0x55524c, .9));
+const fill=new THREE.DirectionalLight(0xffffff,.9); fill.position.set(40,60,420); scene.add(fill);
+
+/* ---- materials: graphite hardware, matte joint collars, soft pads ---- */
+const bodyM  = new THREE.MeshStandardMaterial({color:0x4c4f57, metalness:.55, roughness:.42});
+const jointM = new THREE.MeshStandardMaterial({color:0x26272b, metalness:.5, roughness:.58});
+const padM   = new THREE.MeshStandardMaterial({color:0x6e727a, metalness:.22, roughness:.78});
+const boltM  = new THREE.MeshStandardMaterial({color:0x0e0f11, metalness:.8,  roughness:.35});
+
+const hand = new THREE.Group(); scene.add(hand);
+
+function seg(w,h,d,m=bodyM,r=4){
+  return new THREE.Mesh(new RoundedBoxGeometry(w,h,d,4,r), m);
+}
+function knuckle(rad,len){
+  const g=new THREE.Mesh(new THREE.CylinderGeometry(rad,rad,len,28), jointM);
+  g.rotation.z=Math.PI/2;   // axis = X, fingers curl forward around it
+  return g;
+}
+function bolt(r=2.2,l=3){
+  return new THREE.Mesh(new THREE.CylinderGeometry(r,r,l,16), boltM);
+}
+
+/* a finger: MCP group -> proximal -> PIP group -> middle -> DIP group -> distal */
+function finger(scaleL, w=15){
+  const root=new THREE.Group();
+  const L1=46*scaleL, L2=30*scaleL, L3=24*scaleL;
+
+  root.add(knuckle(w*.56, w+3));
+  const p1=seg(w, L1, 13); p1.position.y=L1/2+2; root.add(p1);
+  // tendon channel groove (thin dark inlay on the dorsal face)
+  const g1=seg(3, L1*.72, 1.6, jointM, 0.8); g1.position.set(0, L1/2+2, 6.6); root.add(g1);
+
+  const pip=new THREE.Group(); pip.position.y=L1+4; root.add(pip);
+  pip.add(knuckle(w*.48, w));
+  const p2=seg(w*.9, L2, 12); p2.position.y=L2/2+2; pip.add(p2);
+  const g2=seg(2.6, L2*.62, 1.5, jointM, 0.8); g2.position.set(0, L2/2+2, 6.1); pip.add(g2);
+
+  const dip=new THREE.Group(); dip.position.y=L2+3.5; pip.add(dip);
+  dip.add(knuckle(w*.4, w*.86));
+  const p3=seg(w*.8, L3, 11, bodyM, 4.4); p3.position.y=L3/2+1.5; dip.add(p3);
+  const tip=seg(w*.62, L3*.5, 7, padM, 3); tip.position.set(0, L3*.72+1.5, -2.6); dip.add(tip);
+
+  return {root, pip, dip};
+}
+
+/* palm */
+const palm=seg(84, 96, 24, bodyM, 8); palm.position.y=-52; hand.add(palm);
+const plate=seg(60, 62, 4, jointM, 3); plate.position.set(0,-50,13); hand.add(plate);
+const plateTop=seg(46, 44, 2.4, bodyM, 2); plateTop.position.set(0,-50,15.4); hand.add(plateTop);
+[[-24,-26],[24,-26],[-24,-74],[24,-74]].forEach(([x,y])=>{
+  const b=bolt(); b.rotation.x=Math.PI/2; b.position.set(x,y,13.6); hand.add(b);
+});
+
+/* wrist */
+const wrist=new THREE.Mesh(new THREE.CylinderGeometry(24,26,26,32), bodyM);
+wrist.position.y=-112; hand.add(wrist);
+const flange=new THREE.Mesh(new THREE.CylinderGeometry(30,30,7,32), jointM);
+flange.position.y=-128; hand.add(flange);
+for(let i=0;i<8;i++){
+  const b=bolt(2,9); const a=i/8*Math.PI*2;
+  b.position.set(Math.cos(a)*25.5,-128,Math.sin(a)*25.5); hand.add(b);
+}
+
+/* four fingers — human length ratios, not lego */
+const F=[
+  {x:-31, s:0.94, splay: 8},
+  {x:-10, s:1.06, splay: 2.5},
+  {x: 11, s:1.00, splay:-2.5},
+  {x: 30, s:0.80, splay:-8},
+].map(({x,s,splay})=>{
+  const f=finger(s); f.root.position.set(x,-6,0); f.splay=splay; hand.add(f.root); return f;
+});
+
+/* thumb: opposed, two segments */
+const thumb=(()=>{
+  const root=new THREE.Group();
+  root.position.set(-45,-70,5);
+  root.rotation.set(0.12, 0.45, 0.82);      // opposition
+  root.add(knuckle(10,20));
+  const L1=44, L2=34;
+  const p1=seg(16, L1, 14); p1.position.y=L1/2+2; root.add(p1);
+  const ip=new THREE.Group(); ip.position.y=L1+4; root.add(ip);
+  ip.add(knuckle(7.6,15));
+  const p2=seg(13, L2, 12, bodyM, 4.5); p2.position.y=L2/2+1.5; ip.add(p2);
+  const tip=seg(9.5, 13, 7, padM, 3); tip.position.set(0, L2*.8, -2.2); ip.add(tip);
+  hand.add(root);
+  return {root, ip};
+})();
+
+/* ---- poses ---- */
+const D=Math.PI/180;
+if(POSE==='rest'){
+  /* natural asymmetric curl — the anti-lego pose */
+  const curls=[[14,22,10],[11,18,8],[15,24,11],[20,30,14]];
+  F.forEach((f,i)=>{
+    const [a,b,c]=curls[i];
+    f.root.rotation.x=-a*D; f.pip.rotation.x=-b*D; f.dip.rotation.x=-c*D;
+    f.root.rotation.z=f.splay*0.35*D;
+  });
+  thumb.ip.rotation.x=-18*D;
+}else{ /* spread: anatomy plate */
+  F.forEach(f=>{
+    f.root.rotation.x=-2*D; f.pip.rotation.x=-4*D; f.dip.rotation.x=-2*D;
+    f.root.rotation.z=f.splay*1.35*D;
+  });
+  thumb.root.rotation.z+=0.30;
+  thumb.ip.rotation.x=-6*D;
+}
+
+hand.position.y=0;
+hand.rotation.y=YAW*D;
+renderer.render(scene, cam);
+</script>
+</body>
+</html>
