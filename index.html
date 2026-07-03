@@ -48,7 +48,7 @@
   #world{position:fixed;inset:0;z-index:1;display:block}
   #whiteout{position:fixed;inset:0;z-index:12;background:var(--plaster);opacity:0;pointer-events:none}
 
-  .gridlines{position:fixed;inset:0;z-index:30;pointer-events:none;opacity:.5}
+  .gridlines{position:fixed;inset:0;z-index:30;pointer-events:none;opacity:.3}
   .gridlines *{stroke:#cbb794;stroke-width:.6;fill:none;opacity:.28}
 
   .vignette{
@@ -457,32 +457,32 @@ try{
 
   const S=new THREE.Scene();
   S.background=new THREE.Color(0x0b0806);
-  S.fog=new THREE.FogExp2(0x0b0806,.052);
+  S.fog=new THREE.FogExp2(0x0b0806,.034);
 
   const cam=new THREE.PerspectiveCamera(52,innerWidth/innerHeight,.1,120);
 
   /* architecture */
-  const wallM=new THREE.MeshStandardMaterial({color:0x1b1611,roughness:.95});
-  const archM=new THREE.MeshStandardMaterial({color:0x241d15,roughness:.9});
+  const wallM=new THREE.MeshStandardMaterial({color:0x261e15,roughness:.95});
+  const archM=new THREE.MeshStandardMaterial({color:0x473725,roughness:.85});
   const floorM=new THREE.MeshStandardMaterial({color:0x151009,roughness:.85});
   const mk=(g,m)=>{const o=new THREE.Mesh(g,m);S.add(o);return o};
 
-  const floor=mk(new THREE.PlaneGeometry(12,70),floorM);
+  const floor=mk(new THREE.PlaneGeometry(14,70),floorM);
   floor.rotation.x=-Math.PI/2; floor.position.set(0,0,-32);
-  const ceil=mk(new THREE.PlaneGeometry(12,70),wallM);
+  const ceil=mk(new THREE.PlaneGeometry(14,70),wallM);
   ceil.rotation.x=Math.PI/2; ceil.position.set(0,7,-32);
   const wl=mk(new THREE.PlaneGeometry(70,7),wallM);
-  wl.rotation.y=Math.PI/2; wl.position.set(-4,3.5,-32);
+  wl.rotation.y=Math.PI/2; wl.position.set(-5,3.5,-32);
   const wr=mk(new THREE.PlaneGeometry(70,7),wallM);
-  wr.rotation.y=-Math.PI/2; wr.position.set(4,3.5,-32);
-  const we=mk(new THREE.PlaneGeometry(12,7),wallM);
+  wr.rotation.y=-Math.PI/2; wr.position.set(5,3.5,-32);
+  const we=mk(new THREE.PlaneGeometry(14,7),wallM);
   we.position.set(0,3.5,-58.2);
 
   /* arch ribs — the foreground occluders that sweep past the lens */
   for(let z=-13;z>=-49;z-=6){
-    const c1=mk(new THREE.BoxGeometry(.7,5,.7),archM); c1.position.set(-3.6,2.5,z);
-    const c2=mk(new THREE.BoxGeometry(.7,5,.7),archM); c2.position.set(3.6,2.5,z);
-    const a=mk(new THREE.TorusGeometry(3.6,.36,10,26,Math.PI),archM);
+    const c1=mk(new THREE.BoxGeometry(.7,5,.7),archM); c1.position.set(-4.5,2.5,z);
+    const c2=mk(new THREE.BoxGeometry(.7,5,.7),archM); c2.position.set(4.5,2.5,z);
+    const a=mk(new THREE.TorusGeometry(4.5,.4,10,26,Math.PI),archM);
     a.position.set(0,5,z);
   }
 
@@ -490,47 +490,52 @@ try{
   const TL=new THREE.TextureLoader();
   function painting(src,w,h,pos,rotY){
     const t=TL.load(src); t.colorSpace=THREE.SRGBColorSpace;
-    const fr=mk(new THREE.BoxGeometry(w+.3,h+.3,.12),new THREE.MeshStandardMaterial({color:0x2b2015,roughness:.6}));
+    const fr=mk(new THREE.BoxGeometry(w+.42,h+.42,.14),new THREE.MeshStandardMaterial({color:0x2b2015,roughness:.6}));
     fr.position.copy(pos); fr.rotation.y=rotY;
-    const p=mk(new THREE.PlaneGeometry(w,h),new THREE.MeshStandardMaterial({map:t,roughness:.9}));
+    const p=mk(new THREE.PlaneGeometry(w,h),new THREE.MeshStandardMaterial({
+      map:t,roughness:.9,emissive:0xffffff,emissiveMap:t,emissiveIntensity:.5}));
     p.position.copy(pos); p.rotation.y=rotY;
     p.translateZ(.075);
     return p;
   }
-  const P1=painting('assets/creation_full.jpg',6.2,2.8,new THREE.Vector3(-3.9,3.4,-16),Math.PI/2);
-  const P2=painting('assets/school_athens.jpg',4.6,3.55,new THREE.Vector3(3.9,3.3,-34),-Math.PI/2);
-  const P3=painting('assets/hands_detail.jpg',3.4,2.55,new THREE.Vector3(0,3.2,-57.9),0);
+  const P1=painting('assets/creation_full.jpg',10,4.55,new THREE.Vector3(-4.9,3.4,-16),Math.PI/2);
+  const P2=painting('assets/school_athens.jpg',8,6.2,new THREE.Vector3(4.9,3.4,-34),-Math.PI/2);
+  const P3=painting('assets/hands_detail.jpg',6,4.5,new THREE.Vector3(0,3.3,-57.9),0);
 
   /* light: one warm spot per canvas, near-darkness everywhere else */
-  S.add(new THREE.AmbientLight(0x241c12,.55));
+  S.add(new THREE.AmbientLight(0x2a2118,.95));
   function spot(x,y,z,target,intensity,angle){
     const s=new THREE.SpotLight(0xffdfae,intensity,30,angle,.62,1.6);
     s.position.set(x,y,z); s.target.position.copy(target); S.add(s,s.target);
     return s;
   }
-  spot(-1.1,6.6,-15.4,P1.position,150,.62);
-  spot(1.0,6.6,-33.2,P2.position,130,.56);
-  spot(0,5.8,-53.8,P3.position,90,.4);
+  spot(-2.2,6.7,-14.6,P1.position,200,.72);
+  spot(2.2,6.7,-32.8,P2.position,180,.68);
+  spot(0,6.0,-53.2,P3.position,120,.5);
   const lantern=new THREE.PointLight(0xffe6c0,7,9,2); S.add(lantern);
 
   /* dust motes drifting through the light cones */
-  const N=340, dp=new Float32Array(N*3);
+  const N=190, dp=new Float32Array(N*3);
   for(let i=0;i<N;i++){dp[i*3]=(Math.random()*2-1)*3.8;dp[i*3+1]=Math.random()*6.6;dp[i*3+2]=-6-Math.random()*52}
+  const dc=document.createElement('canvas'); dc.width=dc.height=64;
+  const dctx=dc.getContext('2d'), grd=dctx.createRadialGradient(32,32,0,32,32,32);
+  grd.addColorStop(0,'rgba(255,232,194,1)'); grd.addColorStop(1,'rgba(255,232,194,0)');
+  dctx.fillStyle=grd; dctx.fillRect(0,0,64,64);
   const dust=new THREE.Points(new THREE.BufferGeometry().setAttribute('position',new THREE.BufferAttribute(dp,3)),
-    new THREE.PointsMaterial({color:0xffe8c2,size:.045,transparent:true,opacity:.32,
+    new THREE.PointsMaterial({map:new THREE.CanvasTexture(dc),color:0xffe8c2,size:.065,transparent:true,opacity:.3,
       blending:THREE.AdditiveBlending,depthWrite:false}));
   S.add(dust);
 
   /* camera path — one continuous trajectory, chapters are stations on it */
   const W=[
-    {t:0.00,p:[2.6,3.3,-9.0], l:[-4,3.4,-16]},
-    {t:0.45,p:[2.1,3.2,-10.5],l:[-4,3.3,-16]},
-    {t:1.00,p:[1.1,3.1,-13.5],l:[-1.5,3.1,-26]},
-    {t:1.50,p:[0.2,3.0,-24],  l:[4,3.3,-34]},
-    {t:2.05,p:[-0.5,3.1,-33], l:[0.5,3.1,-47]},
-    {t:2.55,p:[0,3.05,-45],   l:[0,3.2,-57.9]},
-    {t:3.05,p:[0,3.1,-50],    l:[0,3.25,-57.9]},
-    {t:3.50,p:[0,3.35,-54.6], l:[0,3.45,-57.9]},
+    {t:0.00,p:[2.4,3.3,-13.2],l:[-5,3.4,-16]},
+    {t:0.45,p:[1.7,3.25,-14.2],l:[-5,3.35,-16.2]},
+    {t:1.00,p:[0.9,3.1,-16.5],l:[-2.5,3.1,-28]},
+    {t:1.50,p:[-0.6,3.0,-27], l:[5,3.4,-34]},
+    {t:2.05,p:[-1.0,3.1,-35.5],l:[0.5,3.1,-49]},
+    {t:2.55,p:[0,3.05,-49],   l:[0,3.3,-57.9]},
+    {t:3.05,p:[0,3.1,-53],    l:[0,3.35,-57.9]},
+    {t:3.50,p:[0,3.35,-56.2], l:[0,3.5,-57.9]},
   ];
   const lerp=(a,b,u)=>a+(b-a)*u;
   const ease=u=>u<.5?2*u*u:1-Math.pow(-2*u+2,2)/2;
