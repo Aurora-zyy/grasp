@@ -30,11 +30,27 @@
   /* ---------- fixed chrome ---------- */
   header{
     position:fixed;inset:0 0 auto 0;z-index:40;
-    display:flex;justify-content:space-between;align-items:baseline;
+    display:grid;grid-template-columns:1fr auto auto;align-items:start;gap:28px;
     padding:22px 28px;mix-blend-mode:difference;color:#efe6d8;
   }
   header .brand{font-weight:700;letter-spacing:.22em;font-size:13px}
   header .note{font-family:'Cormorant',serif;font-style:italic;font-size:15px;opacity:.85}
+  header .signature{
+    width:360px;margin-top:-1px;
+    font-family:'Cormorant',serif;font-size:17px;font-style:italic;line-height:1.22;
+    text-align:left;color:#efe6d8;opacity:.92;
+  }
+  header .socials{
+    display:flex;gap:14px;margin-top:7px;
+    font-family:'Archivo',sans-serif;font-size:10px;font-style:normal;font-weight:700;
+    letter-spacing:.16em;text-transform:uppercase;
+  }
+  header .socials a{
+    color:inherit;text-decoration:none;opacity:.68;
+    border-bottom:1px solid currentColor;padding-bottom:2px;
+    transition:opacity .25s ease;
+  }
+  header .socials a:hover{opacity:1}
 
   .rail{
     position:fixed;left:16px;top:50%;transform:translateY(-50%);z-index:40;
@@ -172,6 +188,11 @@
     font-size:12px;line-height:1.7;color:var(--sepia);max-width:60em;
   }
   @media (max-width:760px){
+    header{grid-template-columns:1fr auto;gap:14px;padding:18px 18px}
+    header .brand{font-size:11px;letter-spacing:.16em}
+    header .signature{width:min(42vw,190px);font-size:13px;line-height:1.12;text-align:right}
+    header .socials{justify-content:flex-end;gap:10px;margin-top:6px;font-size:8px;letter-spacing:.12em}
+    header .note{display:none}
     .cards{grid-template-columns:1fr}
     #handStage{width:38vh}
     #s4 .bg{opacity:.15;width:100%}
@@ -190,7 +211,15 @@
 <div class="grain" aria-hidden="true"></div>
 
 <header>
-  <div class="brand">FIGVRE·03 — HAND STVDY</div>
+  <div class="brand">OPTIMVS·V3 — HAND STVDY</div>
+  <div class="signature">
+    Visioned &amp; Directed by: Aurora Zhang.<br>
+    Produced by Fable 5@Anthropic
+    <div class="socials" aria-label="Aurora Zhang social links">
+      <a href="https://x.com/AuroraZhangYY" target="_blank" rel="noopener noreferrer">X</a>
+      <a href="https://www.linkedin.com/in/yingyun-aurora-zhang" target="_blank" rel="noopener noreferrer">LinkedIn</a>
+    </div>
+  </div>
   <div class="note">an unofficial concept study</div>
 </header>
 
@@ -212,13 +241,13 @@
     <circle class="vitruv" cx="277" cy="340" r="252"/>
     <rect class="vitruv" x="55" y="118" width="444" height="444"/>
     <path class="leader" d="M205 120 L80 76 L14 76"/>
-    <text class="anno" x="12" y="68" text-anchor="start">tactile pad</text>
+    <text class="anno" x="12" y="68" text-anchor="start">150A &#183; distal segment</text>
     <path class="leader" d="M362 348 L472 400 L540 400"/>
-    <text class="anno" x="540" y="392" text-anchor="end">MCP joint</text>
+    <text class="anno" x="540" y="392" text-anchor="end">174 &#183; control tendon</text>
     <path class="leader" d="M277 452 L440 522 L540 522"/>
-    <text class="anno" x="540" y="514" text-anchor="end">co-processor</text>
+    <text class="anno" x="540" y="514" text-anchor="end">152 &#183; base pulley</text>
     <path class="leader" d="M277 636 L160 678 L60 678"/>
-    <text class="anno" x="58" y="670" text-anchor="start">tendon block</text>
+    <text class="anno" x="58" y="670" text-anchor="start">12 &#183; forearm interface</text>
   </svg>
 </div>
 
@@ -240,7 +269,7 @@
     <div class="shade"></div>
     <div class="copy">
       <h2 class="reveal">Not a gripper.<br>A hand.</h2>
-      <p class="serif reveal">Sixteen degrees of freedom, tendon-driven, tuned to the millimeter — built to hold whatever the world hands it.</p>
+      <p class="serif reveal">Four degrees of freedom in every finger, driven by tendons from the forearm — the same architecture Leonardo drew in 1510.</p>
       <a class="btn reveal" href="#s4">Read the study</a>
     </div>
   </div>
@@ -265,11 +294,11 @@
       <h2 class="reveal">An anatomy<br>worth studying.</h2>
       <p class="serif reveal" style="font-style:italic">Every tendon accounted for.</p>
       <ul class="specs reveal">
-        <li><b>16 DoF</b> Sixteen degrees of freedom across five digits</li>
-        <li><b>35 N</b> Tendon-driven actuation with fingertip pinch to spare</li>
-        <li><b>1 kHz</b> Palm-to-fingertip tactile array, sampled a thousand times a second</li>
-        <li><b>&lt;1 mm</b> Sub-millimeter repeatability across a million cycles</li>
-        <li><b>on-palm</b> Neural co-processor for reflex-speed control, no round trip</li>
+        <li><b>4 + 2</b> Four degrees of freedom in every finger, two more in the wrist</li>
+        <li><b>&times;3</b> Three flexible control tendons per finger, run from forearm actuators through the wrist</li>
+        <li><b>remote</b> The muscles live in the forearm and the hand stays light &mdash; the same trick as yours</li>
+        <li><b>re-stack</b> Tendons pivot from a horizontal to a vertical stack through the wrist, cancelling stretch, torque and crosstalk</li>
+        <li><b>channels</b> Cable channels cast into every segment, routed behind or ahead of each joint for selective bending</li>
       </ul>
     </div>
   </div>
@@ -294,9 +323,11 @@
     </div>
     <a class="btn" href="#s1" style="margin-top:6vh">Request the whitepaper</a>
     <footer>
-      An unofficial concept study inspired by Figure 03. Not affiliated with, or endorsed by, Figure.
-      Specifications shown are illustrative. Artworks: Michelangelo, Leonardo da Vinci, Raphael —
-      public domain, via Wikimedia Commons. Typeset in Archivo &amp; Cormorant Garamond.
+      An unofficial concept study of the tendon-driven hand described in Tesla's published Optimus V3
+      patent filing (segment, tendon and pulley numerals follow the patent figures); industrial finish
+      informed by Unitree's dexterous hand. Not affiliated with, or endorsed by, Tesla or Unitree.
+      Artworks: Michelangelo, Leonardo da Vinci, Raphael — public domain, via Wikimedia Commons.
+      Typeset in Archivo &amp; Cormorant.
     </footer>
   </div>
 </section>
@@ -312,8 +343,8 @@
 
   /* pre-rendered turntable: 36 rest frames (10° apart) + 7 spread frames (6° apart) */
   const cv = document.getElementById('handCanvas'), ctx = cv.getContext('2d');
-  const REST = [...Array(36)].map((_,i)=>{const m=new Image();m.src=`assets/seq/r${String(i).padStart(2,'0')}.png`;return m});
-  const SPREAD = [...Array(7)].map((_,i)=>{const m=new Image();m.src=`assets/seq/s${i}.png`;return m});
+  const REST = [...Array(36)].map((_,i)=>{const m=new Image();m.src=`assets/seq2/r${String(i).padStart(2,'0')}.png`;return m});
+  const SPREAD = [...Array(7)].map((_,i)=>{const m=new Image();m.src=`assets/seq2/s${i}.png`;return m});
   const ok = m => m.complete && m.naturalWidth;
   function drawHand(yaw, spreadMix){
     ctx.clearRect(0,0,cv.width,cv.height);

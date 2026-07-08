@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<style>html,body{margin:0;background:transparent;overflow:hidden}</style>
+<script type="importmap">
+{"imports":{
+  "three":"https://unpkg.com/three@0.160.0/build/three.module.js",
+  "three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"
+}}
+</script>
+</head>
+<body>
+<script type="module">
+/* Tendon-driven hand after Tesla's Optimus V3 patent figures:
+   4 segments per finger (150A-D), joints (170), 3 tendons per finger (174),
+   guide pins (222), base pulley (152), wrist pass-through, forearm bell (12)
+   with cable fan (178). Industrial finish after Unitree: matte black shells. */
+import * as THREE from 'three';
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+
+const q = new URLSearchParams(location.search);
+const YAW = parseFloat(q.get('yaw') ?? '25');
+const POSE = q.get('pose') ?? 'rest';          // rest | spread
+const W = 1000, H = 1300;
+
+const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
+renderer.setSize(W,H); renderer.setPixelRatio(1);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.5;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), .04).texture;
+
+const cam = new THREE.PerspectiveCamera(30, W/H, 10, 2000);
+cam.position.set(0, 55, 660); cam.lookAt(0, -26, 0);
+
+const key = new THREE.DirectionalLight(0xfff0dc, 3.6); key.position.set(180,260,220); scene.add(key);
+const rim = new THREE.DirectionalLight(0xaec6e8, 2.6); rim.position.set(-260,120,-180); scene.add(rim);
+const fill= new THREE.DirectionalLight(0xffffff,1.1); fill.position.set(40,40,420); scene.add(fill);
+scene.add(new THREE.AmbientLight(0x5a564e,1.0));
+
+/* materials — Unitree-style matte black polymer + machined joints + steel tendons */
+const shellM = new THREE.MeshStandardMaterial({color:0x1c1d21, metalness:.4, roughness:.46});
+const jointM = new THREE.MeshStandardMaterial({color:0x33363c, metalness:.72, roughness:.36});
+const steelM = new THREE.MeshStandardMaterial({color:0x9aa1ab, metalness:.9,  roughness:.32});
+const pinM   = new THREE.MeshStandardMaterial({color:0x14151a, metalness:.8,  roughness:.3});
+const padM   = new THREE.MeshStandardMaterial({color:0x5c5f66, metalness:.2,  roughness:.8});
+
+const hand = new THREE.Group(); scene.add(hand);
+const rb=(w,h,d,m,r=5)=>new THREE.Mesh(new RoundedBoxGeometry(w,h,d,4,r),m);
+const cyl=(r,l,m,seg=24)=>{const c=new THREE.Mesh(new THREE.CylinderGeometry(r,r,l,seg),m);c.rotation.z=Math.PI/2;return c};
+const tube=(pts,r,m)=>new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),16,r,6),m);
+const v=(x,y,z)=>new THREE.Vector3(x,y,z);
+
+/* one tendon-driven finger: base block 150D + segments C/B/A, per patent FIG.6/7 */
+function finger(sc, w=17){
+  const root=new THREE.Group();                       // origin at MCP joint (top of 150D)
+  const LC=56*sc, LB=34*sc, LA=30*sc;
+
+  /* 150D base block with base pulley 152 */
+  const d=rb(w+2,24,15,shellM,5); d.position.y=-14; root.add(d);
+  const pul=cyl(8,w-4,jointM,20); pul.position.y=-26; root.add(pul);
+  const pulLip=cyl(9.4,3,pinM,20); pulLip.position.y=-26; root.add(pulLip);
+
+  /* MCP joint 170 */
+  root.add(cyl(7.5,w+4,jointM));
+
+  const segC=new THREE.Group(); root.add(segC);       // rotates at MCP
+  const c=rb(w,LC,13,shellM,6); c.position.y=LC/2+3; segC.add(c);
+  addPins(segC, w, 4);                                /* 222 guide pins at joint */
+  addTendons(segC, w, LC+3);                          /* 174 ×3 along the span */
+
+  const pip=new THREE.Group(); pip.position.y=LC+6; segC.add(pip);
+  pip.add(cyl(6.4,w+2,jointM));
+  const b=rb(w-1.5,LB,12,shellM,5.5); b.position.y=LB/2+2.5; pip.add(b);
+  addPins(pip, w-2, 3.4);
+  addTendons(pip, w-1.5, LB+2);
+
+  const dip=new THREE.Group(); dip.position.y=LB+5; pip.add(dip);
+  dip.add(cyl(5.4,w,jointM));
+  const a=rb(w-3,LA,11,shellM,5.2); a.position.y=LA/2+2; dip.add(a);
+  const tip=rb(w-6,LA*.46,6.5,padM,3); tip.position.set(0,LA*.74+2,-3); dip.add(tip);
+  addTendons(dip, w-3, LA*.8);
+
+  return {root, segC, pip, dip};
+}
+function addPins(g,w,r){                               /* 222: paired guide pins on the dorsal face */
+  [-1,1].forEach(s=>{
+    const p=new THREE.Mesh(new THREE.CylinderGeometry(1.7,1.7,5,10),pinM);
+    p.rotation.x=Math.PI/2; p.position.set(s*(w/2-2.6),r+1.5,7); g.add(p);
+  });
+}
+function addTendons(g,w,len){                          /* 174: one dorsal + two lateral runs */
+  const y0=4, y1=len;
+  g.add(tube([v(0,y0,7.4),v(0,(y0+y1)/2,7.9),v(0,y1,7.2)],0.7,steelM));
+  [-1,1].forEach(s=>{
+    g.add(tube([v(s*(w/2+.8),y0,2),v(s*(w/2+1.3),(y0+y1)/2,2),v(s*(w/2+.6),y1,2)],0.62,steelM));
+  });
+}
+
+/* palm — low dorsal shell, Unitree-smooth, near-black */
+const palm=rb(88,78,26,shellM,10); palm.position.y=-56; hand.add(palm);
+const dorsal=rb(64,50,5,jointM,4);  dorsal.position.set(0,-52,13); hand.add(dorsal);
+const dorsal2=rb(50,36,3,shellM,3); dorsal2.position.set(0,-52,16); hand.add(dorsal2);
+[[-25,-32],[25,-32],[-25,-72],[25,-72]].forEach(([x,y])=>{
+  const b=new THREE.Mesh(new THREE.CylinderGeometry(2,2,3,12),pinM);
+  b.rotation.x=Math.PI/2; b.position.set(x,y,14.2); hand.add(b);
+});
+
+/* four fingers, human ratios, MCP row */
+const F=[
+  {x:-33, s:0.92, splay:8},
+  {x:-11, s:1.06, splay:2.5},
+  {x: 11, s:1.00, splay:-2.5},
+  {x: 32, s:0.78, splay:-8},
+].map(({x,s,splay})=>{
+  const f=finger(s); f.root.position.set(x,-6,0); f.splay=splay; hand.add(f.root); return f;
+});
+
+/* thumb: CMC block + 2 segments, opposed */
+const thumb=(()=>{
+  const cmc=rb(26,30,22,shellM,7); cmc.position.set(-46,-72,2); cmc.rotation.z=.5; hand.add(cmc);
+  const root=new THREE.Group(); root.position.set(-54,-62,6);
+  root.rotation.set(.12,.5,.86); hand.add(root);
+  root.add(cyl(8,22,jointM));
+  const L1=42,L2=32;
+  const p1=rb(17,L1,14,shellM,6); p1.position.y=L1/2+2; root.add(p1);
+  addTendons(root,17,L1+2);
+  const ip=new THREE.Group(); ip.position.y=L1+5; root.add(ip);
+  ip.add(cyl(6.4,17,jointM));
+  const p2=rb(14,L2,12,shellM,5); p2.position.y=L2/2+2; ip.add(p2);
+  const tip=rb(9.5,13,6.5,padM,3); tip.position.set(0,L2*.78,-2.6); ip.add(tip);
+  addTendons(ip,14,L2*.85);
+  return {root, ip};
+})();
+
+/* tendon runs across the dorsum: 150D pulleys → wrist channel (198) */
+F.forEach(f=>{
+  const bx=f.root.position.x;
+  for(const off of [-4,0,4]){
+    hand.add(tube([v(bx+off*.6,-34,9),v(bx*.55+off,-66,11),v(off*1.4,-92,8)],0.75,steelM));
+  }
+});
+for(const off of [-4,0,4]) hand.add(tube([v(-46+off,-80,8),v(-20+off,-90,9),v(off*1.4,-96,7)],0.72,steelM));
+
+/* wrist collar (198) where the cable stack transitions */
+const collar=rb(52,14,20,jointM,5); collar.position.y=-98; hand.add(collar);
+
+/* forearm interface (12): bell with cable fan (178) */
+const bellPts=[]; for(let i=0;i<=12;i++){const u=i/12; bellPts.push(new THREE.Vector2(20+16*Math.pow(u,1.6), -108-46*u))}
+const bellM=shellM.clone(); bellM.side=THREE.DoubleSide;
+const bell=new THREE.Mesh(new THREE.LatheGeometry(bellPts,36),bellM); hand.add(bell);
+const bellCap=new THREE.Mesh(new THREE.CylinderGeometry(21,21,8,32),jointM);
+bellCap.position.y=-106; hand.add(bellCap);
+const bellRim=new THREE.Mesh(new THREE.TorusGeometry(36.5,2.6,10,36),jointM);
+bellRim.rotation.x=Math.PI/2; bellRim.position.y=-154; hand.add(bellRim);
+/* 15 control cables fanning out below the rim, per FIG.3 */
+for(let i=0;i<10;i++){
+  const a=(i/10)*Math.PI*2, r0=6+(i%3)*3, r1=13+(i%4)*4;
+  const p0=v(Math.cos(a)*r0,-110,Math.sin(a)*r0);
+  const p1=v(Math.cos(a)*r1,-152,Math.sin(a)*r1);
+  const p2=v(Math.cos(a)*(r1+5),-176-(i%3)*8,Math.sin(a)*(r1+5));
+  hand.add(tube([p0,p1,p2],0.8,steelM));
+  const end=new THREE.Mesh(new THREE.ConeGeometry(2.1,6,10),pinM);
+  end.position.copy(p2); end.position.y-=3.5; hand.add(end);
+}
+
+/* poses */
+const D=Math.PI/180;
+if(POSE==='rest'){
+  const curls=[[13,20,9],[10,17,8],[14,22,10],[19,28,13]];
+  F.forEach((f,i)=>{
+    const [a,b,c]=curls[i];
+    f.root.rotation.x=-a*D; f.segC.rotation.x=-a*.3*D; f.pip.rotation.x=-b*D; f.dip.rotation.x=-c*D;
+    f.root.rotation.z=f.splay*.35*D;
+  });
+  thumb.ip.rotation.x=-16*D;
+}else{
+  F.forEach(f=>{
+    f.segC.rotation.x=-2*D; f.pip.rotation.x=-4*D; f.dip.rotation.x=-2*D;
+    f.root.rotation.z=f.splay*2.0*D;      /* ±22° lateral swing, per Unitree */
+  });
+  thumb.root.rotation.z+=.3; thumb.ip.rotation.x=-5*D;
+}
+
+hand.position.y=30;
+hand.rotation.y=YAW*D;
+renderer.render(scene,cam);
+</script>
+</body>
+</html>
